@@ -1,0 +1,120 @@
+import { useEffect, useState, useRef, useCallback } from 'react'
+
+function App() {
+  const [history, setHistory] = useState([])
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const listRef = useRef(null)
+  const historyRef = useRef([])
+  const selectedIndexRef = useRef(0)
+
+  // Keep refs in sync
+  useEffect(() => { historyRef.current = history }, [history])
+  useEffect(() => { selectedIndexRef.current = selectedIndex }, [selectedIndex])
+
+  const handlePaste = useCallback((text) => {
+    if (window.electronAPI) {
+      window.electronAPI.pasteItem(text)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (window.electronAPI) {
+      window.electronAPI.getClipboardHistory().then((h) => {
+        setHistory([...h])
+      })
+      const unsubClipboard = window.electronAPI.onClipboardUpdate((newHistory) => {
+        setHistory([...newHistory])
+      })
+      // Listen for keyboard navigation from global shortcuts
+      const unsubNav = window.electronAPI.onNavKey((key) => {
+        const h = historyRef.current
+        const idx = selectedIndexRef.current
+        if (key === 'down') {
+          setSelectedIndex(prev => Math.min(prev + 1, h.length - 1))
+        } else if (key === 'up') {
+          setSelectedIndex(prev => Math.max(prev - 1, 0))
+        } else if (key === 'enter') {
+          if (h.length > 0 && idx >= 0 && idx < h.length) {
+            handlePaste(h[idx].text)
+          }
+        }
+      })
+      return () => {
+        if (unsubClipboard) unsubClipboard()
+        if (unsubNav) unsubNav()
+      }
+    }
+  }, [handlePaste])
+
+  // Scroll active item into view
+  useEffect(() => {
+    if (listRef.current) {
+      const activeElement = listRef.current.children[selectedIndex]
+      if (activeElement) {
+        activeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      }
+    }
+  }, [selectedIndex])
+
+  return (
+    <div className="flex flex-col h-screen w-full bg-[var(--color-glass-bg)] backdrop-blur-xl border border-[var(--color-glass-border)] rounded-xl shadow-2xl overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-glass-border)] bg-black/20">
+        <h1 className="text-sm font-semibold text-white tracking-wide">Clipboard History</h1>
+        <div className="text-xs text-[var(--color-text-secondary)]">Win+V (macOS)</div>
+      </div>
+
+      {/* List */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-2" ref={listRef}>
+        {history.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-[var(--color-text-secondary)] opacity-70">
+            <svg xmlns="http://www.w3.org/-svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 mb-2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+            </svg>
+            <p className="text-sm">Your clipboard is empty</p>
+          </div>
+        ) : (
+          history.map((item, index) => (
+            <div
+              key={item.id}
+              onClick={() => {
+                setSelectedIndex(index)
+                handlePaste(item.text)
+              }}
+              onMouseEnter={() => setSelectedIndex(index)}
+              className={`p-3 rounded-lg cursor-pointer transition-all duration-200 ease-in-out border group animate-[fadeIn_0.2s_ease-out] ${index === selectedIndex
+                ? 'bg-blue-500/20 border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.15)]'
+                : 'bg-white/5 border-transparent hover:bg-[var(--color-glass-hover)] hover:border-[var(--color-glass-border)]'
+                }`}
+            >
+              <div className="flex justify-between items-start mb-1">
+                <p className="text-xs text-[var(--color-text-secondary)]">
+                  {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
+                {index === selectedIndex && (
+                  <span className="text-[10px] text-blue-400 font-medium px-2 py-0.5 bg-blue-500/10 rounded-full">Enter to paste</span>
+                )}
+              </div>
+              <p className={`text-sm truncate-2-lines leading-relaxed selection:bg-blue-500/30 ${index === selectedIndex ? 'text-white' : 'text-[var(--color-text-primary)]'}`}>
+                {item.text}
+              </p>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Tailwind specific custom truncate class needs to be in CSS or inline style for multi-line */}
+      <style>{`
+        .truncate-2-lines {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          line-clamp: 2; 
+          -webkit-box-orient: vertical;  
+          overflow: hidden;
+        }
+      `}</style>
+    </div>
+  )
+}
+
+export default App
