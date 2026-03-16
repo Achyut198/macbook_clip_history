@@ -5,16 +5,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onClipboardUpdate: (callback) => {
         const listener = (event, history) => callback(history)
         ipcRenderer.on('clipboard-update', listener)
-        return () => {
-            ipcRenderer.removeListener('clipboard-update', listener)
-        }
+        return () => ipcRenderer.removeListener('clipboard-update', listener)
     },
-    pasteItem: (itemText) => ipcRenderer.send('paste-item', itemText),
+    pasteItem: (item) => ipcRenderer.send('paste-item', item),
+    closeWindow: () => ipcRenderer.send('close-window'),
+    quitApp: () => ipcRenderer.send('quit-app'),
     onNavKey: (callback) => {
         const listener = (event, key) => callback(key)
         ipcRenderer.on('nav-key', listener)
-        return () => {
-            ipcRenderer.removeListener('nav-key', listener)
-        }
+        return () => ipcRenderer.removeListener('nav-key', listener)
     }
 })

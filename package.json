@@ -1,16 +1,21 @@
 {
-  "name": "copy_clip",
+  "name": "cliphistory",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "dist-electron/main.js",
+  "productName": "ClipHistory",
+  "description": "macOS Clipboard History Manager - Win+V style",
+  "author": "Achyut",
   "scripts": {
+    "start": "vite",
     "dev": "vite",
-    "build": "vite build && electron-builder",
+    "build": "vite build && electron-builder --mac",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
+    "auto-launch": "^5.0.6",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -30,5 +35,50 @@
     "vite": "^7.3.1",
     "vite-plugin-electron": "^0.29.0",
     "vite-plugin-electron-renderer": "^0.14.6"
+  },
+  "build": {
+    "appId": "com.achyut.cliphistory",
+    "productName": "ClipHistory",
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "darkModeSupport": true,
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "ClipHistory",
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "electron/preload.cjs"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "extraResources": [
+      {
+        "from": "electron/preload.cjs",
+        "to": "electron/preload.cjs"
+      },
+      {
+        "from": "build/tray-icon.png",
+        "to": "tray-icon.png"
+      }
+    ]
   }
 }
